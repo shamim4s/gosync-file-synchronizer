@@ -1,0 +1,6 @@
+{
+  "name": "GoSync File Synchronizer",
+  "description": "A secure cross-platform desktop file synchronization application powered by Go, Wails, SQLite, and React, featuring real-time monitoring, multi-cloud OAuth, and client-side AES-256 endpoint encryption.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

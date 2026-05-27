@@ -1,0 +1,93 @@
+{
+  "masterPasswordHash": "3a1ec7fc317bf471aac31504f9d8be08b1691061f72260ab0e528dd1e481a32d45ddf390d4e8c1819de9b90f78f846b29cacddc8d0d07a3fce822d7f1b074b5d",
+  "encryptionSalt": "97c018177f5874119a3a314d00fb6691",
+  "providers": [
+    {
+      "id": "prov_gdrive",
+      "name": "Google Drive Enterprise",
+      "type": "gdrive",
+      "email": null,
+      "connected": false,
+      "quotaTotal": 16106127360,
+      "quotaUsed": 5153960755.2,
+      "connectedAt": null
+    },
+    {
+      "id": "prov_onedrive",
+      "name": "Microsoft OneDrive Pro",
+      "type": "onedrive",
+      "email": null,
+      "connected": false,
+      "quotaTotal": 1099511627776,
+      "quotaUsed": 128849018880,
+      "connectedAt": null
+    },
+    {
+      "id": "prov_dropbox",
+      "name": "Dropbox Personal Store",
+      "type": "dropbox",
+      "email": null,
+      "connected": false,
+      "quotaTotal": 2147483648,
+      "quotaUsed": 115343360,
+      "connectedAt": null
+    }
+  ],
+  "folders": [],
+  "logs": [
+    {
+      "id": "log_1779918604487_hqbc3",
+      "timestamp": "2026-05-27T21:50:04.487Z",
+      "level": "info",
+      "message": "System Web-Bridge active. Live mock SQLite layer linked."
+    },
+    {
+      "id": "log_init",
+      "timestamp": "2026-05-27T21:50:04.232Z",
+      "level": "info",
+      "message": "GoSync Core Sync Daemon initialized. Ready to load local sqlite file_index tables."
+    }
+  ],
+  "preferences": {
+    "systrayEnabled": true,
+    "autoStart": true,
+    "darkTheme": false,
+    "bandwidthLimit": 0,
+    "parallelLimit": 3,
+    "notifySuccess": true,
+    "notifyFailure": true,
+    "autoLockDelay": 0
+  },
+  "conflicts": [
+    {
+      "id": "conflict_annual_budget",
+      "folderId": "folder_finance_temp",
+      "folderName": "Financial Accounts",
+      "fileName": "annual_budget_2026.xlsx",
+      "localPath": "/Users/user/Documents/Finance/annual_budget_2026.xlsx",
+      "remotePath": "gdrive://Finance/annual_budget_2026.xlsx",
+      "localSize": 1468006,
+      "localTime": "2026-05-22T10:15:30Z",
+      "remoteSize": 1572864,
+      "remoteTime": "2026-05-22T19:12:00Z",
+      "checksumLocal": "8a2d1f9bc489e810a9c4b7ad5e921e11",
+      "checksumRemote": "9c4b7ad5e921e118a2d1f9bc489e810a",
+      "status": "pending"
+    },
+    {
+      "id": "conflict_main_go",
+      "folderId": "folder_development",
+      "folderName": "Source Development",
+      "fileName": "main.go",
+      "localPath": "/Users/user/Development/GoSync/main.go",
+      "remotePath": "dropbox://GoSync/main.go",
+      "localSize": 4520,
+      "localTime": "2026-05-22T18:44:11Z",
+      "remoteSize": 4518,
+      "remoteTime": "2026-05-21T12:00:22Z",
+      "checksumLocal": "fb80deea120aa44ee8109bc489ac35fe",
+      "checksumRemote": "ea120aafb80da44ee8109bc489ac35fe",
+      "status": "pending"
+    }
+  ]
+}
