@@ -19,6 +19,7 @@ export default function FoldersView({ folders, providers, onAddFolder, onDeleteF
   const [localPath, setLocalPath] = useState('');
   const [remotePath, setRemotePath] = useState('');
   const [providerId, setProviderId] = useState('');
+  const [selectedProviderIds, setSelectedProviderIds] = useState<string[]>([]);
   const [direction, setDirection] = useState<SyncDirection>('bidirectional');
   
   // Custom sync rules
@@ -37,8 +38,8 @@ export default function FoldersView({ folders, providers, onAddFolder, onDeleteF
     e.preventDefault();
     setError(null);
 
-    if (!name || !localPath || !remotePath || !providerId) {
-      setError("Please fill out all primary fields.");
+    if (!name || !localPath || !remotePath || selectedProviderIds.length === 0) {
+      setError("Please specify name, paths, and select at least one storage target location.");
       return;
     }
 
@@ -53,7 +54,8 @@ export default function FoldersView({ folders, providers, onAddFolder, onDeleteF
         name,
         localPath,
         remotePath,
-        providerId,
+        providerId: selectedProviderIds[0],
+        providerIds: selectedProviderIds,
         direction,
         rules: {
           ignorePatterns: ignorePatterns.split(',').map(s => s.trim()).filter(Boolean),
@@ -68,6 +70,7 @@ export default function FoldersView({ folders, providers, onAddFolder, onDeleteF
       setLocalPath('');
       setRemotePath('');
       setProviderId('');
+      setSelectedProviderIds([]);
       setDirection('bidirectional');
       setIgnorePatterns('node_modules, .git, *.tmp, tmp');
       setBackupEnabled(false);
@@ -155,8 +158,21 @@ export default function FoldersView({ folders, providers, onAddFolder, onDeleteF
 
                           <span className="text-[10px] text-slate-700 font-mono">•</span>
                           
-                          <span className="text-[10px] text-slate-400 font-mono truncate font-medium">
-                            {matchedProv ? `${matchedProv.name} (${matchedProv.email})` : 'Orphaned Service'}
+                          <span className="text-[10px] text-slate-400 font-mono truncate font-medium inline-flex flex-wrap items-center gap-1">
+                            {(() => {
+                              const targetIds = fld.providerIds && fld.providerIds.length > 0 ? fld.providerIds : (fld.providerId ? [fld.providerId] : []);
+                              if (targetIds.length === 0) return <span className="text-red-400 font-semibold">No target storage</span>;
+                              
+                              return targetIds.map(pId => {
+                                const provObj = providers.find(p => p.id === pId);
+                                if (!provObj) return null;
+                                return (
+                                  <span key={pId} className="inline-flex items-center gap-0.5 bg-indigo-500/10 hover:bg-indigo-500/15 border border-indigo-500/20 px-1.5 py-0.5 rounded text-[9px] text-indigo-300 font-bold uppercase transition-all">
+                                    {provObj.name}
+                                  </span>
+                                );
+                              });
+                            })()}
                           </span>
                         </div>
                       </div>
@@ -257,20 +273,41 @@ export default function FoldersView({ folders, providers, onAddFolder, onDeleteF
                 </div>
                 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none font-mono">Assign Cloud Provider</label>
-                  <select
-                    required
-                    value={providerId}
-                    onChange={(e) => setProviderId(e.target.value)}
-                    className="w-full h-10 px-2 bg-white/[0.04] border border-white/10 rounded-lg text-slate-200 focus:outline-none focus:border-indigo-550 text-xs text-indigo-400 font-bold"
-                  >
-                    <option value="" className="bg-[#0B0B0E] text-slate-400">Select Connected Account...</option>
-                    {connectedProviders.map(p => (
-                      <option key={p.id} value={p.id} className="bg-[#0B0B0E] text-slate-200">
-                        {p.name} ({p.type.toUpperCase()})
-                      </option>
-                    ))}
-                  </select>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none font-mono">
+                    Select Target Storages (Multi-Store Supported)
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[120px] overflow-y-auto p-2.5 bg-white/[0.02] border border-white/10 rounded-lg">
+                    {connectedProviders.map(p => {
+                      const isSelected = selectedProviderIds.includes(p.id);
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            if (isSelected) {
+                              setSelectedProviderIds(selectedProviderIds.filter(id => id !== p.id));
+                            } else {
+                              setSelectedProviderIds([...selectedProviderIds, p.id]);
+                            }
+                          }}
+                          className={`flex items-center gap-2 p-2 border rounded-lg text-left text-xs transition-all cursor-pointer ${
+                            isSelected 
+                              ? 'bg-indigo-600/15 border-indigo-500/50 text-slate-100 font-bold' 
+                              : 'bg-white/[0.02] border-white/10 text-slate-400 hover:bg-white/[0.04]'
+                          }`}
+                        >
+                          <div className={`h-3.5 w-3.5 rounded border border-white/30 flex items-center justify-center shrink-0 ${
+                            isSelected ? 'bg-indigo-600 border-indigo-500 text-white' : ''
+                          }`}>
+                            {isSelected && <Check className="h-2.5 w-2.5 stroke-[3px]" />}
+                          </div>
+                          <span className="truncate flex-1">
+                            {p.name} <span className="text-[9px] opacity-70">({p.type === 'shared_location' ? 'Local network' : p.type.toUpperCase()})</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 

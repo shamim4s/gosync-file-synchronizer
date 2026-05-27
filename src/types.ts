@@ -16,6 +16,7 @@ export interface SyncFolder {
   localPath: string;
   remotePath: string;
   providerId: string;
+  providerIds?: string[]; // Multiple storage targets
   direction: SyncDirection;
   enabled: boolean;
   lastSyncTime: string | null;
@@ -24,7 +25,7 @@ export interface SyncFolder {
   cronSchedule?: string | null; // e.g. '0 0 * * *' for daily, '0 0 * * 0' for weekly, or 'manual'
 }
 
-export type CloudProviderType = 'gdrive' | 'onedrive' | 'dropbox';
+export type CloudProviderType = 'gdrive' | 'onedrive' | 'dropbox' | 'shared_location';
 
 export interface CloudProvider {
   id: string;
@@ -35,6 +36,8 @@ export interface CloudProvider {
   quotaTotal: number; // bytes
   quotaUsed: number;  // bytes
   connectedAt: string | null;
+  ipOrComputerName?: string;
+  sharedFolderName?: string;
 }
 
 export interface SyncLog {
@@ -58,6 +61,7 @@ export interface QueueItem {
   status: 'queued' | 'running' | 'completed' | 'failed';
   action: 'upload' | 'download' | 'delete' | 'backup';
   direction: 'local_to_cloud' | 'cloud_to_local' | 'local_to_backup';
+  providerId?: string; // Optional track of target provider
 }
 
 export interface AppPreferences {

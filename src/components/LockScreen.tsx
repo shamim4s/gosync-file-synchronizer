@@ -166,7 +166,9 @@ export default function LockScreen({ onUnlockSuccess }: LockScreenProps) {
         </form>
 
         <div className="mt-8 pt-4 border-t border-white/5 flex items-center justify-between text-[10px] font-mono text-slate-500">
-          <span>SECURE ENDPOINT PROTECTION</span>
+          <span>
+            DEVELOPER: <a href="https://github.com/shamim4s" target="_blank" rel="noopener noreferrer" className="text-indigo-400 hover:text-indigo-300 transition-colors font-bold underline decoration-indigo-400/25">Shamim</a>
+          </span>
           <span>AES-256GCM / SHA-256</span>
         </div>
       </div>

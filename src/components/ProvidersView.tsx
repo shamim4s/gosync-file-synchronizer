@@ -16,6 +16,8 @@ export default function ProvidersView({ providers, onConnect, onDisconnect }: Pr
   const [email, setEmail] = useState('');
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
+  const [ipOrComputerName, setIpOrComputerName] = useState('');
+  const [sharedFolderName, setSharedFolderName] = useState('');
   
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -25,18 +27,33 @@ export default function ProvidersView({ providers, onConnect, onDisconnect }: Pr
     if (!showAuthModal) return;
     setError(null);
 
-    if (!email || !clientId || !clientSecret) {
-      setError("Please fill out all API OAuth properties.");
-      return;
+    if (showAuthModal.type === 'shared_location') {
+      if (!email || !ipOrComputerName || !sharedFolderName) {
+        setError("Please specify account admin name, IP/computer name, and network folder path.");
+        return;
+      }
+    } else {
+      if (!email || !clientId || !clientSecret) {
+        setError("Please fill out all API OAuth properties.");
+        return;
+      }
     }
 
     setLoading(true);
     try {
-      await onConnect(showAuthModal.id, { email, clientId, clientSecret });
+      await onConnect(showAuthModal.id, { 
+        email, 
+        clientId, 
+        clientSecret,
+        ipOrComputerName,
+        sharedFolderName
+      });
       // Reset
       setEmail('');
       setClientId('');
       setClientSecret('');
+      setIpOrComputerName('');
+      setSharedFolderName('');
       setShowAuthModal(null);
     } catch (err: any) {
       setError(err.message || "Credential keys failed verifying. Try again.");
@@ -76,9 +93,10 @@ export default function ProvidersView({ providers, onConnect, onDisconnect }: Pr
                   <span className={`inline-block font-mono text-[9px] font-extrabold px-2 py-0.5 rounded uppercase border ${
                     prov.type === 'gdrive' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
                     prov.type === 'onedrive' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
-                    'bg-violet-500/10 text-violet-400 border-violet-500/20'
+                    prov.type === 'dropbox' ? 'bg-[#9146ff]/10 text-violet-400 border-violet-500/20' :
+                    'bg-amber-500/10 text-amber-400 border-amber-500/20'
                   }`}>
-                    {prov.type.toUpperCase()}
+                    {prov.type === 'shared_location' ? 'SHARED LOCATION' : prov.type.toUpperCase()}
                   </span>
                   <h3 className="text-sm font-bold text-slate-200 uppercase tracking-wide mt-2">{prov.name}</h3>
                 </div>
@@ -98,18 +116,35 @@ export default function ProvidersView({ providers, onConnect, onDisconnect }: Pr
               <div className="text-xs text-slate-400 font-normal leading-relaxed space-y-2 min-h-[50px] flex flex-col justify-center">
                 {prov.connected ? (
                   <>
-                    <div className="truncate flex items-center gap-1 font-mono text-[10px] text-slate-350">
-                      <span className="text-slate-500 font-bold uppercase text-[9px]">Account:</span>
-                      <strong className="text-slate-300 font-mono text-xs">{prov.email}</strong>
-                    </div>
-                    <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1.5">
-                      <span className="text-slate-500 font-bold uppercase text-[9px]">Quota size:</span>
-                      <span className="text-indigo-400 font-bold">{formatQuota(prov.quotaTotal)}</span>
-                    </div>
+                    {prov.type === 'shared_location' ? (
+                      <>
+                        <div className="truncate flex items-center gap-1 font-mono text-[10px] text-slate-350">
+                          <span className="text-slate-500 font-bold uppercase text-[9px]">Server/IP:</span>
+                          <strong className="text-cyan-400 font-mono text-xs">{prov.ipOrComputerName}</strong>
+                        </div>
+                        <div className="truncate flex items-center gap-1 font-mono text-[10px] text-slate-350">
+                          <span className="text-slate-500 font-bold uppercase text-[9px]">Shared Path:</span>
+                          <strong className="text-amber-400 font-mono text-xs">smb://{prov.ipOrComputerName || 'localhost'}/{prov.sharedFolderName}</strong>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="truncate flex items-center gap-1 font-mono text-[10px] text-slate-350">
+                          <span className="text-slate-500 font-bold uppercase text-[9px]">Account:</span>
+                          <strong className="text-slate-300 font-mono text-xs">{prov.email}</strong>
+                        </div>
+                        <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1.5">
+                          <span className="text-slate-500 font-bold uppercase text-[9px]">Quota size:</span>
+                          <span className="text-indigo-400 font-bold">{formatQuota(prov.quotaTotal)}</span>
+                        </div>
+                      </>
+                    )}
                   </>
                 ) : (
                   <p className="text-xs text-slate-500 leading-relaxed">
-                    Connection standby. Client keys unregistered and unlinked. Autostart triggers suspended.
+                    {prov.type === 'shared_location'
+                      ? 'Local machine share standby. Host credentials unlinked. Synchronization suspended.'
+                      : 'Connection standby. Client keys unregistered and unlinked. Autostart triggers suspended.'}
                   </p>
                 )}
               </div>
@@ -136,9 +171,15 @@ export default function ProvidersView({ providers, onConnect, onDisconnect }: Pr
                   <span className="text-[10px] text-slate-500 font-mono font-bold tracking-wider">STANDBY</span>
                   <button
                     onClick={() => {
-                      setEmail(`${prov.type}_developer@company.com`);
-                      setClientId(`app_id_${prov.type}_${Math.random().toString(36).substr(2, 6)}`);
-                      setClientSecret(`client_secret_token_aes256_${Math.random().toString(36).substr(2, 10)}`);
+                      if (prov.type === 'shared_location') {
+                        setEmail(`admin_user@localnetwork`);
+                        setIpOrComputerName('192.168.1.100');
+                        setSharedFolderName('SharedProjectDocs');
+                      } else {
+                        setEmail(`${prov.type}_developer@company.com`);
+                        setClientId(`app_id_${prov.type}_${Math.random().toString(36).substr(2, 6)}`);
+                        setClientSecret(`client_secret_token_aes256_${Math.random().toString(36).substr(2, 10)}`);
+                      }
                       setShowAuthModal(prov);
                     }}
                     className="h-7 px-3 bg-indigo-600 hover:bg-indigo-505 text-white text-[10px] font-bold uppercase rounded flex items-center gap-1 cursor-pointer transition-all shadow-md shadow-indigo-600/20"
@@ -184,47 +225,93 @@ export default function ProvidersView({ providers, onConnect, onDisconnect }: Pr
                 <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/10 mb-2">
                   <KeyRound className="h-5 w-5" />
                 </div>
-                <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wide">Assign OAuth2 Client Credentials</h4>
+                <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wide">
+                  {showAuthModal.type === 'shared_location' ? 'Map Local Shared Machine' : 'Assign OAuth2 Client Credentials'}
+                </h4>
                 <p className="text-[11px] text-slate-500 mt-1 max-w-[280px] leading-relaxed">
-                  Provide your cloud API credential fields below to authorize local file sync processes.
+                  {showAuthModal.type === 'shared_location'
+                    ? 'Provide target IP/computer name, shared path and access username to link folder.'
+                    : 'Provide your cloud API credential fields below to authorize local file sync processes.'}
                 </p>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none font-mono">User Account Email</label>
-                <input
-                  type="email"
-                  required
-                  placeholder="e.g. developer@company.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full h-10 px-3 bg-white/[0.04] border border-white/10 rounded-lg text-slate-200 focus:outline-none focus:border-indigo-500 text-xs placeholder-slate-650"
-                />
-              </div>
+              {showAuthModal.type === 'shared_location' ? (
+                <>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none font-mono">User / Domain Username</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. WORKGROUP\user_admin"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full h-10 px-3 bg-white/[0.04] border border-white/10 rounded-lg text-slate-200 focus:outline-none focus:border-indigo-500 text-xs placeholder-slate-650"
+                    />
+                  </div>
 
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none font-mono">API Client ID / ID Key</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. gdrive_client_id_key"
-                  value={clientId}
-                  onChange={(e) => setClientId(e.target.value)}
-                  className="w-full h-10 px-3 bg-white/[0.04] border border-white/10 rounded-lg text-slate-200 focus:outline-none focus:border-indigo-500 text-xs font-mono placeholder-slate-650"
-                />
-              </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none font-mono">IP Address / Computer Name</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. 192.168.1.100 or DESKTOP-SYNC"
+                      value={ipOrComputerName}
+                      onChange={(e) => setIpOrComputerName(e.target.value)}
+                      className="w-full h-10 px-3 bg-white/[0.04] border border-white/10 rounded-lg text-slate-200 focus:outline-none focus:border-indigo-500 text-xs font-mono placeholder-slate-650"
+                    />
+                  </div>
 
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none font-mono">API Client Secret</label>
-                <input
-                  type="password"
-                  required
-                  placeholder="••••••••••••••••"
-                  value={clientSecret}
-                  onChange={(e) => setClientSecret(e.target.value)}
-                  className="w-full h-10 px-3 bg-white/[0.04] border border-white/10 rounded-lg text-slate-200 focus:outline-none focus:border-indigo-500 text-xs font-mono placeholder-slate-650"
-                />
-              </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none font-mono">Shared folder name / network path</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. ProjectSharedBackup"
+                      value={sharedFolderName}
+                      onChange={(e) => setSharedFolderName(e.target.value)}
+                      className="w-full h-10 px-3 bg-white/[0.04] border border-white/10 rounded-lg text-slate-200 focus:outline-none focus:border-indigo-500 text-xs font-mono placeholder-slate-650"
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none font-mono">User Account Email</label>
+                    <input
+                      type="email"
+                      required
+                      placeholder="e.g. developer@company.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full h-10 px-3 bg-white/[0.04] border border-white/10 rounded-lg text-slate-200 focus:outline-none focus:border-indigo-500 text-xs placeholder-slate-650"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none font-mono">API Client ID / ID Key</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. gdrive_client_id_key"
+                      value={clientId}
+                      onChange={(e) => setClientId(e.target.value)}
+                      className="w-full h-10 px-3 bg-white/[0.04] border border-white/10 rounded-lg text-slate-200 focus:outline-none focus:border-indigo-500 text-xs font-mono placeholder-slate-650"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none font-mono">API Client Secret</label>
+                    <input
+                      type="password"
+                      required
+                      placeholder="••••••••••••••••"
+                      value={clientSecret}
+                      onChange={(e) => setClientSecret(e.target.value)}
+                      className="w-full h-10 px-3 bg-white/[0.04] border border-white/10 rounded-lg text-slate-200 focus:outline-none focus:border-indigo-500 text-xs font-mono placeholder-slate-650"
+                    />
+                  </div>
+                </>
+              )}
 
               {error && (
                 <div className="p-3 bg-red-500/10 text-red-400 border border-red-500/20 rounded-lg text-xs leading-relaxed font-semibold">

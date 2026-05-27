@@ -61,7 +61,8 @@ interface ServerState {
 const DEFAULT_PROVIDERS: CloudProvider[] = [
   { id: "prov_gdrive", name: "Google Drive Enterprise", type: "gdrive", email: null, connected: false, quotaTotal: 15 * 1024 * 1024 * 1024, quotaUsed: 4.8 * 1024 * 1024 * 1024, connectedAt: null },
   { id: "prov_onedrive", name: "Microsoft OneDrive Pro", type: "onedrive", email: null, connected: false, quotaTotal: 1024 * 1024 * 1024 * 1024, quotaUsed: 120 * 1024 * 1024 * 1024, connectedAt: null },
-  { id: "prov_dropbox", name: "Dropbox Personal Store", type: "dropbox", email: null, connected: false, quotaTotal: 2 * 1024 * 1024 * 1024, quotaUsed: 110 * 1024 * 1024, connectedAt: null }
+  { id: "prov_dropbox", name: "Dropbox Personal Store", type: "dropbox", email: null, connected: false, quotaTotal: 2 * 1024 * 1024 * 1024, quotaUsed: 110 * 1024 * 1024, connectedAt: null },
+  { id: "prov_shared", name: "Shared Folder Network Machine", type: "shared_location", email: null, connected: false, quotaTotal: 2 * 1024 * 1024 * 1024 * 1024, quotaUsed: 450 * 1024 * 1024 * 1024, connectedAt: null }
 ];
 
 // Default state helper
@@ -140,6 +141,14 @@ function loadState() {
         ...saved,
         unlocked: false // Always launch locked for safety
       };
+      // Backwards-compatibility check for newly-added default providers
+      const defaults = getInitialState().providers;
+      defaults.forEach(def => {
+        const hasProv = state.providers.some(p => p.id === def.id);
+        if (!hasProv) {
+          state.providers.push(def);
+        }
+      });
     } else {
       saveState();
     }
@@ -265,7 +274,7 @@ setInterval(() => {
         
         // Log transaction successes
         const actionText = item.action === "upload" ? "Uploaded file" : item.action === "download" ? "Downloaded file" : "Created backup snapshot for";
-        const targetProv = state.folders.find(f => f.id === item.folderId)?.providerId;
+        const targetProv = item.providerId || state.folders.find(f => f.id === item.folderId)?.providerId;
         const providerObj = state.providers.find(p => p.id === targetProv);
         
         addLog(
@@ -378,7 +387,7 @@ app.post("/api/providers/connect", (req, res) => {
     return res.status(401).json({ error: "Unauthorised: session is locked" });
   }
 
-  const { providerId, email, clientId, clientSecret } = req.body;
+  const { providerId, email, clientId, clientSecret, ipOrComputerName, sharedFolderName } = req.body;
   const prov = state.providers.find(p => p.id === providerId);
   if (!prov) {
     return res.status(404).json({ error: "Provider not found" });
@@ -388,9 +397,20 @@ app.post("/api/providers/connect", (req, res) => {
   prov.connected = true;
   prov.email = email || `${prov.type}_user@cloudsync.org`;
   prov.connectedAt = new Date().toISOString();
+
+  if (ipOrComputerName) {
+    prov.ipOrComputerName = ipOrComputerName;
+  }
+  if (sharedFolderName) {
+    prov.sharedFolderName = sharedFolderName;
+  }
   saveState();
 
-  addLog(`Connected securely to ${prov.name} (${prov.email}). Token indices stored locally in SQLite metadata table.`, "info", undefined, undefined, prov.type);
+  if (prov.type === "shared_location") {
+    addLog(`Linked network connection to Shared Location: smb://${ipOrComputerName || 'localhost'}/${sharedFolderName || 'Shared'} (${prov.email}).`, "info", undefined, undefined, prov.type);
+  } else {
+    addLog(`Connected securely to ${prov.name} (${prov.email}). Token indices stored locally in SQLite metadata table.`, "info", undefined, undefined, prov.type);
+  }
   res.json(state.providers);
 });
 
@@ -426,9 +446,14 @@ app.post("/api/folders/add", (req, res) => {
     return res.status(401).json({ error: "Session locked" });
   }
 
-  const { name, localPath, remotePath, providerId, direction, rules, cronSchedule } = req.body;
-  if (!name || !localPath || !remotePath || !providerId) {
-    return res.status(400).json({ error: "All folder pair configuration parameters are required." });
+  const { name, localPath, remotePath, providerId, providerIds, direction, rules, cronSchedule } = req.body;
+  
+  // Support both single providerId and array of providerIds
+  const finalProviderIds = providerIds || (providerId ? [providerId] : []);
+  const finalProviderId = providerId || (finalProviderIds.length > 0 ? finalProviderIds[0] : "");
+
+  if (!name || !localPath || !remotePath || finalProviderIds.length === 0) {
+    return res.status(400).json({ error: "All folder pair configuration parameters are required, including at least one selected storage destination." });
   }
 
   const newFolder: SyncFolder = {
@@ -436,7 +461,8 @@ app.post("/api/folders/add", (req, res) => {
     name,
     localPath,
     remotePath,
-    providerId,
+    providerId: finalProviderId,
+    providerIds: finalProviderIds,
     direction: direction || "bidirectional",
     enabled: true,
     lastSyncTime: null,
@@ -454,7 +480,7 @@ app.post("/api/folders/add", (req, res) => {
   state.folders.push(newFolder);
   saveState();
 
-  addLog(`Configured watched folder pair: ${name} (Path: ${localPath})`, "info");
+  addLog(`Configured watched folder pair: ${name} (Path: ${localPath}) synced to ${finalProviderIds.length} storage targets`, "info");
   res.json(state.folders);
 });
 
@@ -534,7 +560,7 @@ app.post("/api/sync/trigger", (req, res) => {
     // Populate queue based on folder configurations
     targetFolders.forEach(f => {
       f.status = "syncing";
-      const provType = state.providers.find(p => p.id === f.providerId)?.type || "gdrive";
+      const targetProviderIds = f.providerIds && f.providerIds.length > 0 ? f.providerIds : [f.providerId];
       
       // Select 1 to 3 random files to transfer
       const count = Math.floor(Math.random() * 3) + 1;
@@ -544,17 +570,22 @@ app.post("/api/sync/trigger", (req, res) => {
         const itemDirection = f.direction === "download" ? "cloud_to_local" : "local_to_cloud";
         const itemAction = f.direction === "download" ? "download" : "upload";
         
-        liveQueue.push({
-          id: `item_${Date.now()}_${idx}_${Math.random().toString(36).substr(2, 4)}`,
-          folderId: f.id,
-          folderName: f.name,
-          fileName: file.name,
-          size: file.size,
-          progress: 0,
-          speed: 0,
-          status: "queued",
-          action: itemAction,
-          direction: itemDirection
+        targetProviderIds.forEach((pId, pIdx) => {
+          const matchedProv = state.providers.find(p => p.id === pId);
+          const provNameAbbr = matchedProv ? matchedProv.name : 'Target';
+          liveQueue.push({
+            id: `item_${Date.now()}_${idx}_p_${pIdx}_${Math.random().toString(36).substr(2, 4)}`,
+            folderId: f.id,
+            folderName: `${f.name} (to ${provNameAbbr})`,
+            fileName: file.name,
+            size: file.size,
+            progress: 0,
+            speed: 0,
+            status: "queued",
+            action: itemAction,
+            direction: itemDirection,
+            providerId: pId
+          });
         });
 
         // Add additional local backup job if backup is enabled!

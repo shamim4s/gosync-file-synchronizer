@@ -470,6 +470,20 @@ export default function App() {
             </nav>
           </div>
 
+          {/* System Architect Attribution */}
+          <div className="px-5 py-3 border-t border-white/5 bg-[#050507]/20 flex items-center justify-between text-[11px]">
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest font-mono">Developer</span>
+            <a 
+              href="https://github.com/shamim4s" 
+              target="_blank" 
+              rel="noopener noreferrer" 
+              className="text-xs text-indigo-400 hover:text-indigo-300 transition-colors font-bold flex items-center gap-1 active:scale-95"
+            >
+              <span>Shamim</span>
+              <span className="text-[10px] text-slate-500 font-mono">→</span>
+            </a>
+          </div>
+
           {/* Sidebar Locked Footer control */}
           <div className="p-4 border-t border-white/5 bg-[#050507]/40 flex items-center justify-between text-xs">
             <div className="flex items-center gap-2 min-w-0">
